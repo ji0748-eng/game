@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEON GALAGA - Retro Arcade Classic</title>
+  <!-- Google Fonts for Retro/Modern Aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Press+Start+2P&family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg-color: #05050c;
+      --panel-bg: rgba(13, 13, 33, 0.7);
+      --border-glow-cyan: 0 0 15px rgba(0, 240, 255, 0.5), inset 0 0 10px rgba(0, 240, 255, 0.3);
+      --border-glow-magenta: 0 0 15px rgba(255, 0, 127, 0.5), inset 0 0 10px rgba(255, 0, 127, 0.3);
+      --neon-cyan: #00f0ff;
+      --neon-magenta: #ff007f;
+      --neon-yellow: #ffea00;
+      --neon-green: #39ff14;
+      --text-glow-cyan: 0 0 8px rgba(0, 240, 255, 0.8);
+      --text-glow-magenta: 0 0 8px rgba(255, 0, 127, 0.8);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: #ffffff;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      background-image: 
+        radial-gradient(circle at 50% 30%, rgba(20, 20, 50, 0.4) 0%, transparent 70%),
+        radial-gradient(circle at 10% 80%, rgba(255, 0, 127, 0.05) 0%, transparent 40%),
+        radial-gradient(circle at 90% 10%, rgba(0, 240, 255, 0.05) 0%, transparent 40%);
+    }
+
+    /* Cabinet Frame Wrapper */
+    .arcade-container {
+      display: flex;
+      flex-direction: row;
+      align-items: stretch;
+      gap: 20px;
+      max-width: 1200px;
+      width: 95%;
+      margin: 20px auto;
+      perspective: 1000px;
+    }
+
+    /* Sidebars */
+    .sidebar {
+      flex: 1;
+      background: var(--panel-bg);
+      border: 2px solid rgba(0, 240, 255, 0.2);
+      border-radius: 16px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      backdrop-filter: blur(12px);
+      box-shadow: var(--border-glow-cyan);
+      transition: all 0.3s ease;
+    }
+
+    .sidebar.right {
+      border-color: rgba(255, 0, 127, 0.2);
+      box-shadow: var(--border-glow-magenta);
+    }
+
+    /* Arcade Screen Container */
+    .screen-wrapper {
+      position: relative;
+      flex: 0 0 600px;
+      height: 700px;
+      background: #000000;
+      border: 4px solid var(--neon-cyan);
+      border-radius: 20px;
+      box-shadow: 
+        0 0 30px rgba(0, 240, 255, 0.4),
+        inset 0 0 20px rgba(0, 240, 255, 0.2);
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .screen-wrapper::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(circle, transparent 50%, rgba(0, 0, 0, 0.6) 100%);
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    /* CRT Phosphor Scanline Overlay */
+    .crt-overlay {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.05), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.05));
+      background-size: 100% 4px, 6px 100%;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0.85;
+      transition: opacity 0.3s ease;
+    }
+
+    /* Glass reflection */
+    .crt-overlay::after {
+      content: '';
+      position: absolute;
+      top: -100%; left: -100%; right: -100%; bottom: -100%;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 40%, transparent 40%);
+      transform: rotate(-10deg);
+      pointer-events: none;
+    }
+
+    .crt-curve {
+      animation: crt-flicker 0.15s infinite;
+    }
+
+    @keyframes crt-flicker {
+      0% { opacity: 0.98; }
+      50% { opacity: 1; }
+      100% { opacity: 0.99; }
+    }
+
+    /* Canvas Element */
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: #010105;
+    }
+
+    /* Typography & Headers */
+    h1, h2, h3 {
+      font-family: 'Orbitron', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-weight: 900;
+    }
+
+    h1 {
+      font-size: 2.2rem;
+      text-align: center;
+      background: linear-gradient(45deg, var(--neon-cyan), var(--neon-magenta));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.5));
+      margin-bottom: 20px;
+    }
+
+    .arcade-title {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 18px;
+      color: var(--neon-yellow);
+      text-shadow: 0 0 10px rgba(255, 234, 0, 0.8);
+      text-align: center;
+      margin-bottom: 25px;
+      line-height: 1.5;
+    }
+
+    .stat-label {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.5);
+      margin-bottom: 8px;
+    }
+
+    .stat-val {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 2rem;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: var(--text-glow-cyan);
+      margin-bottom: 20px;
+    }
+
+    .stat-val.pink {
+      color: var(--neon-magenta);
+      text-shadow: var(--text-glow-magenta);
+    }
+
+    .stat-val.yellow {
+      color: var(--neon-yellow);
+      text-shadow: 0 0 10px rgba(255, 234, 0, 0.8);
+    }
+
+    /* Controls Panel */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      font-size: 0.9rem;
+      color: #b0b0d0;
+      margin-top: 15px;
+    }
+
+    .control-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 10px 14px;
+      border-radius: 8px;
+      border-left: 3px solid var(--neon-magenta);
+    }
+
+    .key-badge {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 8px;
+      background: rgba(255, 0, 127, 0.2);
+      color: var(--neon-magenta);
+      border: 1px solid var(--neon-magenta);
+      padding: 6px 10px;
+      border-radius: 4px;
+      box-shadow: 0 0 5px rgba(255, 0, 127, 0.4);
+    }
+
+    /* Option Toggles */
+    .toggle-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .toggle-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      padding: 12px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: all 0.2s ease;
+    }
+
+    .toggle-btn:hover {
+      background: rgba(0, 240, 255, 0.1);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 10px rgba(0, 240, 255, 0.2);
+    }
+
+    .toggle-btn.active {
+      border-color: var(--neon-green);
+      background: rgba(57, 255, 20, 0.05);
+    }
+
+    .toggle-btn.active .toggle-status {
+      color: var(--neon-green);
+      text-shadow: 0 0 8px rgba(57, 255, 20, 0.6);
+    }
+
+    .toggle-status {
+      font-family: 'Press Start 2P', cursive;
+      font-size: 8px;
+      color: #777799;
+    }
+
+    /* Lives Bar */
+    .lives-container {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 25px;
+    }
+
+    .life-icon {
+      width: 24px;
+      height: 24px;
+      filter: drop-shadow(0 0 5px var(--neon-cyan));
+    }
+
+    /* Mobile Controls Overlay */
+    .mobile-controls {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      margin-top: 15px;
+      gap: 20px;
+      justify-content: space-between;
+    }
+
+    .touch-btn {
+      flex: 1;
+      height: 60px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 2px solid var(--neon-cyan);
+      border-radius: 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: var(--neon-cyan);
+      font-size: 1.2rem;
+      font-weight: 800;
+      box-shadow: var(--border-glow-cyan);
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .touch-btn:active {
+      background: rgba(0, 240, 255, 0.2);
+      transform: scale(0.98);
+    }
+
+    .touch-btn.shoot {
+      border-color: var(--neon-magenta);
+      color: var(--neon-magenta);
+      box-shadow: var(--border-glow-magenta);
+    }
+
+    .touch-btn.shoot:active {
+      background: rgba(255, 0, 127, 0.2);
+    }
+
+    /* Screen Shake animation on hit */
+    .shake {
+      animation: shake-screen 0.35s ease-out;
+    }
+
+    @keyframes shake-screen {
+      0%, 100% { transform: translate(0, 0); }
+      15% { transform: translate(-6px, 4px); }
+      30% { transform: translate(6px, -4px); }
+      45% { transform: translate(-4px, -2px); }
+      60% { transform: translate(4px, 2px); }
+      75% { transform: translate(-2px, 1px); }
+      90% { transform: translate(1px, -1px); }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 1100px) {
+      .arcade-container {
+        flex-direction: column;
+        align-items: center;
+      }
+      .sidebar {
+        width: 100%;
+        max-width: 600px;
+        flex: none;
+      }
+      .mobile-controls {
+        display: flex;
+      }
+    }
+
+    @media (max-height: 800px) and (min-width: 1100px) {
+      .screen-wrapper {
+        height: 580px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>NEON GALAGA</h1>
+  <div class="arcade-title">ARCADE CABINET</div>
+
+  <div class="arcade-container">
+    
+    <!-- Left Dashboard (Stats) -->
+    <div class="sidebar">
+      <div>
+        <div class="stat-label">HIGH SCORE</div>
+        <div class="stat-val yellow" id="high-score-val">000000</div>
+
+        <div class="stat-label">1UP SCORE</div>
+        <div class="stat-val" id="score-val">000000</div>
+
+        <div class="stat-label">CURRENT STAGE</div>
+        <div class="stat-val pink" id="stage-val">STAGE 1</div>
+      </div>
+
+      <div>
+        <div class="stat-label">LIVES</div>
+        <div class="lives-container" id="lives-container">
+          <!-- Life SVGs dynamically added -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Arcade Monitor (Game Screen) -->
+    <div class="screen-wrapper" id="screen-wrapper">
+      <div class="crt-overlay crt-curve" id="crt-overlay"></div>
+      <canvas id="gameCanvas" width="600" height="700"></canvas>
+    </div>
+
+    <!-- Right Dashboard (Options & Controls) -->
+    <div class="sidebar right">
+      <div>
+        <div class="stat-label">ARCADE OPTIONS</div>
+        <div class="toggle-group">
+          <div class="toggle-btn active" id="sound-toggle">
+            <span>SOUND FX</span>
+            <span class="toggle-status" id="sound-status">ON</span>
+          </div>
+          <div class="toggle-btn active" id="crt-toggle">
+            <span>CRT SHADER</span>
+            <span class="toggle-status" id="crt-status">ON</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="stat-label">CONTROLS GUIDE</div>
+        <div class="controls-grid">
+          <div class="control-item">
+            <span>MOVE LEFT</span>
+            <span class="key-badge">A / ◀</span>
+          </div>
+          <div class="control-item">
+            <span>MOVE RIGHT</span>
+            <span class="key-badge">D / ▶</span>
+          </div>
+          <div class="control-item">
+            <span>FIRE LASER</span>
+            <span class="key-badge">SPACE / J</span>
+          </div>
+          <div class="control-item">
+            <span>START/PAUSE</span>
+            <span class="key-badge">ENTER</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Touch Overlay (Visible on mobile/tablet) -->
+  <div class="mobile-controls">
+    <div class="touch-btn" id="btn-left">◀ LEFT</div>
+    <div class="touch-btn shoot" id="btn-shoot">FIRE 💥</div>
+    <div class="touch-btn" id="btn-right">RIGHT ▶</div>
+  </div>
+
+  <!-- Main Game Script -->
+  <script>
+    // -------------------------------------------------------------
+    // Web Audio Synthesizer Engine
+    // -------------------------------------------------------------
+    let audioCtx = null;
+    let audioEnabled = true;
+
+    function initAudio() {
+      if (audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+
+    function playLaserSound() {
+      if (!audioEnabled) return;
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(850, now);
+      osc.frequency.exponentialRampToValueAtTime(150, now + 0.12);
+      
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.005, now + 0.12);
+      
+      osc.start(now);
+      osc.stop(now + 0.12);
+    }
+
+    function playExplosionSound(isBoss) {
+      if (!audioEnabled) return;
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      
+      const now = audioCtx.currentTime;
+      const dur = isBoss ? 0.6 : 0.3;
+      const bufferSize = audioCtx.sampleRate * dur;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      
+      // White noise generation
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+      
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(isBoss ? 800 : 1200, now);
+      filter.frequency.exponentialRampToValueAtTime(40, now + dur);
+      
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(isBoss ? 0.35 : 0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.005, now + dur);
+      
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      noise.start(now);
+    }
+
+    function playHitSound() {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(180, now);
+      gain.gain.setValueAtTime(0.15, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+      osc.start(now);
+      osc.stop(now + 0.08);
+    }
+
+    let tractorAudioSource = null;
+    let tractorIntervalId = null;
+    
+    function startTractorSound() {
+      if (!audioEnabled) return;
+      initAudio();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (tractorAudioSource) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(150, now);
+      gain.gain.setValueAtTime(0.08, now);
+
+      osc.start(now);
+      tractorAudioSource = { osc, gain };
+
+      // Retro frequency modulation sweep
+      let step = 0;
+      tractorIntervalId = setInterval(() => {
+        if (!tractorAudioSource) return;
+        const targetFreq = 150 + (step % 4) * 80;
+        tractorAudioSource.osc.frequency.setValueAtTime(targetFreq, audioCtx.currentTime);
+        step++;
+      }, 70);
+    }
+
+    function stopTractorSound() {
+      if (tractorIntervalId) {
+        clearInterval(tractorIntervalId);
+        tractorIntervalId = null;
+      }
+      if (tractorAudioSource) {
+        try {
+          tractorAudioSource.osc.stop();
+        } catch(e) {}
+        tractorAudioSource = null;
+      }
+    }
+
+    function playCaptureJingle() {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const notes = [440, 392, 349, 293, 220, 146];
+      let time = now;
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, time);
+        gain.gain.setValueAtTime(0.12, time);
+        gain.gain.exponentialRampToValueAtTime(0.005, time + 0.12);
+        osc.start(time);
+        osc.stop(time + 0.15);
+        time += 0.12;
+      });
+    }
+
+    function playRescueJingle() {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+      let time = now;
+      notes.forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, time);
+        gain.gain.setValueAtTime(0.15, time);
+        gain.gain.exponentialRampToValueAtTime(0.005, time + 0.1);
+        osc.start(time);
+        osc.stop(time + 0.12);
+        time += 0.09;
+      });
+    }
+
+    function playLevelStartMelody() {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      // classic retro progression
+      const notes = [
+        { f: 587.33, d: 0.1 }, // D5
+        { f: 659.25, d: 0.1 }, // E5
+        { f: 698.46, d: 0.1 }, // F5
+        { f: 783.99, d: 0.15 }, // G5
+        { f: 698.46, d: 0.1 }, // F5
+        { f: 783.99, d: 0.1 }, // G5
+        { f: 880.00, d: 0.25 }  // A5
+      ];
+      let time = now;
+      notes.forEach(note => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(note.f, time);
+        gain.gain.setValueAtTime(0.1, time);
+        gain.gain.setValueAtTime(0.1, time + note.d - 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.005, time + note.d);
+        osc.start(time);
+        osc.stop(time + note.d);
+        time += note.d + 0.02;
+      });
+    }
+
+    // -------------------------------------------------------------
+    // Canvas & Game Loop Variables
+    // -------------------------------------------------------------
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const screenWrapper = document.getElementById('screen-wrapper');
+
+    const STATE_START = 'START';
+    const STATE_INTRO = 'INTRO';
+    const STATE_PLAYING = 'PLAYING';
+    const STATE_CAPTURING = 'CAPTURING'; // Player ship being dragged
+    const STATE_GAMEOVER = 'GAMEOVER';
+
+    let gameState = STATE_START;
+    let score = 0;
+    let highScore = parseInt(localStorage.getItem('galaga_high_score') || '0', 10);
+    let stage = 1;
+    let lives = 3;
+    let keys = {};
+    let spacePressed = false;
+
+    // Entities
+    let player = null;
+    let stars = [];
+    let aliens = [];
+    let bullets = [];
+    let enemyBullets = [];
+    let particles = [];
+
+    // Timers & Controls
+    let lastTime = 0;
+    let alienDiveTimer = 0;
+    let textFlashTimer = 0;
+    let introTimer = 0;
+    let shakeTimer = 0;
+    let activeTractorBeamBoss = null;
+
+    // Settings elements
+    const soundToggle = document.getElementById('sound-toggle');
+    const soundStatus = document.getElementById('sound-status');
+    const crtToggle = document.getElementById('crt-toggle');
+    const crtStatus = document.getElementById('crt-status');
+    const crtOverlay = document.getElementById('crt-overlay');
+
+    // Stats UI updates
+    const scoreVal = document.getElementById('score-val');
+    const highScoreVal = document.getElementById('high-score-val');
+    const stageVal = document.getElementById('stage-val');
+    const livesContainer = document.getElementById('lives-container');
+
+    // High Score Set
+    highScoreVal.textContent = String(highScore).padStart(6, '0');
+
+    function updateStatsUI() {
+      scoreVal.textContent = String(score).padStart(6, '0');
+      highScoreVal.textContent = String(highScore).padStart(6, '0');
+      stageVal.textContent = `STAGE ${stage}`;
+      
+      // Update Lives container icons
+      livesContainer.innerHTML = '';
+      for (let i = 0; i < lives - 1; i++) {
+        livesContainer.innerHTML += `
+          <svg class="life-icon" viewBox="0 0 24 24" width="24" height="24">
+            <path d="M12 2L4 9v11h16V9l-8-7zm0 3.5l5.5 4.8V18.5H6.5v-10.2L12 5.5z" fill="${varColor('--neon-cyan')}" />
+            <rect x="10" y="11" width="4" height="6" fill="${varColor('--neon-magenta')}" />
+          </svg>`;
+      }
+    }
+
+    function varColor(cssVarName) {
+      return getComputedStyle(document.documentElement).getPropertyValue(cssVarName).trim();
+    }
+
+    // Toggle Handlers
+    soundToggle.addEventListener('click', () => {
+      audioEnabled = !audioEnabled;
+      soundToggle.classList.toggle('active', audioEnabled);
+      soundStatus.textContent = audioEnabled ? 'ON' : 'OFF';
+      if (!audioEnabled) stopTractorSound();
+    });
+
+    crtToggle.addEventListener('click', () => {
+      const active = crtOverlay.style.display !== 'none';
+      crtOverlay.style.display = active ? 'none' : 'block';
+      crtToggle.classList.toggle('active', !active);
+      crtStatus.textContent = active ? 'OFF' : 'ON';
+    });
+
+    // Screen Shake Trigger
+    function triggerScreenShake() {
+      screenWrapper.classList.add('shake');
+      setTimeout(() => {
+        screenWrapper.classList.remove('shake');
+      }, 350);
+    }
+
+    // -------------------------------------------------------------
+    // Starfield Setup
+    // -------------------------------------------------------------
+    function initStars() {
+      stars = [];
+      for (let i = 0; i < 80; i++) {
+        stars.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          size: Math.random() * 2 + 0.5,
+          speed: Math.random() * 1.5 + 0.5,
+          color: Math.random() > 0.7 ? '#ff007f' : (Math.random() > 0.5 ? '#00f0ff' : '#ffffff')
+        });
+      }
+    }
+
+    function updateStars() {
+      stars.forEach(star => {
+        star.y += star.speed;
+        if (star.y > canvas.height) {
+          star.y = 0;
+          star.x = Math.random() * canvas.width;
+        }
+      });
+    }
+
+    function drawStars() {
+      stars.forEach(star => {
+        ctx.fillStyle = star.color;
+        ctx.fillRect(star.x, star.y, star.size, star.size);
+      });
+    }
+
+    // -------------------------------------------------------------
+    // Entities Classes
+    // -------------------------------------------------------------
+    class Player {
+      constructor() {
+        this.reset();
+      }
+
+      reset() {
+        this.width = 36;
+        this.height = 36;
+        this.x = canvas.width / 2 - this.width / 2;
+        this.y = canvas.height - 70;
+        this.speed = 5;
+        this.cooldown = 0;
+        
+        // Dual fighter states
+        this.isDual = false;
+        
+        // Capture beam state parameters
+        this.isCapturing = false; 
+        this.isCaptured = false;
+        this.captureAnimTimer = 0;
+        this.rotation = 0;
+        this.scale = 1;
+        this.targetCaptureX = 0;
+        this.targetCaptureY = 0;
+
+        // Assembly states
+        this.isAssembling = false;
+        this.assemblyX = 0;
+      }
+
+      update() {
+        if (this.cooldown > 0) this.cooldown--;
+
+        if (this.isCapturing) {
+          // Spiralling capture animation toward the tractor beam emitter
+          this.captureAnimTimer += 0.04;
+          this.rotation += 0.15;
+          this.scale = Math.max(0.4, this.scale - 0.01);
+          
+          // Move towards the boss cargo slot
+          this.x += (this.targetCaptureX - this.x) * 0.05;
+          this.y += (this.targetCaptureY - this.y) * 0.05;
+          
+          if (Math.abs(this.x - this.targetCaptureX) < 5 && Math.abs(this.y - this.targetCaptureY) < 5) {
+            // Player captured fully
+            this.isCapturing = false;
+            this.isCaptured = true;
+            stopTractorSound();
+            handleShipCaptured();
+          }
+          return;
+        }
+
+        if (this.isCaptured) {
+          return; // Frozen at top row
+        }
+
+        if (this.isAssembling) {
+          // Bring the rescued ship side-by-side to form dual ship
+          this.assemblyX += (this.x + this.width - this.assemblyX) * 0.1;
+          if (Math.abs(this.assemblyX - (this.x + this.width)) < 2) {
+            this.isAssembling = false;
+            this.isDual = true;
+            this.width = 72; // double hitbox size
+            playRescueJingle();
+          }
+          return;
+        }
+
+        // Standard Keyboard controls
+        let currentWidth = this.isDual ? 72 : 36;
+        if (keys['ArrowLeft'] || keys['KeyA']) {
+          this.x = Math.max(10, this.x - this.speed);
+        }
+        if (keys['ArrowRight'] || keys['KeyD']) {
+          this.x = Math.min(canvas.width - currentWidth - 10, this.x + this.speed);
+        }
+
+        if ((keys['Space'] || keys['KeyJ'] || spacePressed) && this.cooldown === 0) {
+          this.fireLaser();
+        }
+      }
+
+      fireLaser() {
+        this.cooldown = 14; // shoot cooldown
+        playLaserSound();
+        if (this.isDual) {
+          bullets.push({ x: this.x + 10, y: this.y, vy: -9 });
+          bullets.push({ x: this.x + 58, y: this.y, vy: -9 });
+        } else {
+          bullets.push({ x: this.x + 18, y: this.y, vy: -9 });
+        }
+      }
+
+      draw() {
+        if (this.isCaptured) return;
+
+        ctx.save();
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = varColor('--neon-cyan');
+
+        if (this.isCapturing) {
+          ctx.translate(this.x + 18, this.y + 18);
+          ctx.rotate(this.rotation);
+          ctx.scale(this.scale, this.scale);
+          drawSingleShip(ctx, -18, -18, '#ff007f'); // Turn magenta when captured/compromised
+        } else if (this.isDual) {
+          // Draw left fighter
+          drawSingleShip(ctx, this.x, this.y, '#ffffff');
+          // Draw right fighter
+          drawSingleShip(ctx, this.x + 36, this.y, '#ffffff');
+        } else if (this.isAssembling) {
+          // Draw original ship
+          drawSingleShip(ctx, this.x, this.y, '#ffffff');
+          // Draw assembling ship styling in neon green
+          ctx.shadowColor = varColor('--neon-green');
+          ctx.translate(this.assemblyX + 18, this.y + 18);
+          ctx.rotate(Math.sin(Date.now() / 50) * 0.1);
+          drawSingleShip(ctx, -18, -18, varColor('--neon-green'));
+        } else {
+          drawSingleShip(ctx, this.x, this.y, '#ffffff');
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawSingleShip(c, x, y, color) {
+      c.strokeStyle = color;
+      c.fillStyle = color === '#ffffff' ? 'rgba(0, 240, 255, 0.25)' : 'rgba(255, 0, 127, 0.25)';
+      c.lineWidth = 2.5;
+      
+      c.beginPath();
+      c.moveTo(x + 18, y); // Nose cone
+      c.lineTo(x + 22, y + 10);
+      c.lineTo(x + 30, y + 18);
+      c.lineTo(x + 36, y + 26); // Right wing tip
+      c.lineTo(x + 28, y + 26);
+      c.lineTo(x + 24, y + 32);
+      c.lineTo(x + 18, y + 28); // Bottom recess
+      c.lineTo(x + 12, y + 32);
+      c.lineTo(x + 8, y + 26);
+      c.lineTo(x, y + 26); // Left wing tip
+      c.lineTo(x + 6, y + 18);
+      c.lineTo(x + 14, y + 10);
+      c.closePath();
+      
+      c.fill();
+      c.stroke();
+
+      // Wing engines
+      c.fillStyle = varColor('--neon-magenta');
+      c.fillRect(x + 4, y + 26, 4, 4);
+      c.fillRect(x + 28, y + 26, 4, 4);
+      
+      // Nose core details
+      c.fillStyle = varColor('--neon-cyan');
+      c.beginPath();
+      c.moveTo(x + 16, y + 12);
+      c.lineTo(x + 20, y + 12);
+      c.lineTo(x + 18, y + 6);
+      c.closePath();
+      c.fill();
+    }
+
+    // -------------------------------------------------------------
+    // Alien Setup and Movement Paths
+    // -------------------------------------------------------------
+    class Alien {
+      constructor(type, gridX, gridY) {
+        this.type = type; // 'grunt', 'guard', 'boss'
+        this.gridX = gridX; // column 0-9
+        this.gridY = gridY; // row 0-3
+        
+        this.width = 30;
+        this.height = 30;
+        
+        // Formation grid target slots
+        this.calcGridTarget();
+        
+        // Start state: fly-in animation from boundaries
+        this.x = gridX % 2 === 0 ? -40 : canvas.width + 40;
+        this.y = -50 - (gridY * 40);
+        
+        this.state = 'ENTERING'; // 'ENTERING', 'GRID', 'DIVING', 'TRACTOR', 'CAPTURED_HOLD'
+        
+        this.hp = type === 'boss' ? 2 : 1;
+        this.speed = 1.8 + stage * 0.2;
+        this.angle = 0;
+        this.progress = 0;
+        
+        // Dive parameters
+        this.divePoints = [];
+        
+        // Frame animation ticker
+        this.animTick = Math.random() * 100;
+
+        // Score assignment
+        if (type === 'grunt') this.score = 50;
+        else if (type === 'guard') this.score = 80;
+        else this.score = 150; // Boss
+
+        // captured ship hold parameter (only for Boss)
+        this.hasCapturedShip = false;
+        this.capturedShipObj = null;
+      }
+
+      calcGridTarget() {
+        // Center alignment grid spacing
+        const startX = canvas.width / 2 - (10 * 38) / 2;
+        const startY = 80;
+        
+        this.targetGridX = startX + this.gridX * 38 + 4;
+        this.targetGridY = startY + this.gridY * 38;
+      }
+
+      update(time) {
+        this.animTick += 0.15;
+        this.calcGridTarget(); // dynamic grid shift recalculation
+
+        // Grid oscillating movement offsets
+        const gridOscillation = Math.sin(time * 0.0018) * 22;
+
+        if (this.state === 'ENTERING') {
+          // Ease towards initial grid position
+          const dx = (this.targetGridX + gridOscillation) - this.x;
+          const dy = this.targetGridY - this.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist < 4) {
+            this.x = this.targetGridX + gridOscillation;
+            this.y = this.targetGridY;
+            this.state = 'GRID';
+          } else {
+            this.x += dx * 0.04;
+            this.y += dy * 0.04;
+          }
+        } 
+        else if (this.state === 'GRID') {
+          this.x = this.targetGridX + gridOscillation;
+          this.y = this.targetGridY;
+        } 
+        else if (this.state === 'DIVING') {
+          this.progress += 0.009 * this.speed;
+          if (this.progress >= 1) {
+            // Loop back from top of the screen if dive finished
+            this.state = 'ENTERING';
+            this.y = -40;
+            this.x = Math.random() * canvas.width;
+          } else {
+            const pt = getBezierPoint(this.divePoints, this.progress);
+            this.x = pt.x;
+            this.y = pt.y;
+          }
+
+          // Dive bombing shooting
+          if (Math.random() < 0.007 && enemyBullets.length < 5) {
+            this.fireBullet();
+          }
+        }
+        else if (this.state === 'TRACTOR') {
+          this.progress += 0.012 * this.speed;
+          
+          if (this.progress < 0.5) {
+            // Moving towards the bottom center tractor station point
+            const pt = getBezierPoint(this.divePoints, this.progress * 2);
+            this.x = pt.x;
+            this.y = pt.y;
+          } 
+          else if (this.progress >= 0.5 && this.progress < 0.85) {
+            // Hover stationary, cast tractor beam
+            activeTractorBeamBoss = this;
+            startTractorSound();
+            
+            // Check capture intersection with player
+            if (!player.isCaptured && !player.isCapturing && !player.isAssembling) {
+              const beamLeft = this.x + this.width / 2 - 40;
+              const beamRight = this.x + this.width / 2 + 40;
+              const px = player.x + player.width / 2;
+              
+              if (px > beamLeft && px < beamRight && player.y > this.y + 40) {
+                // Trigger capture process
+                player.isCapturing = true;
+                player.targetCaptureX = this.x;
+                player.targetCaptureY = this.y - 20; // pull up to cargo hold
+                player.rotation = 0;
+                player.scale = 1.0;
+                this.hasCapturedShip = true;
+              }
+            }
+          } 
+          else {
+            // Tractor beam completes, return to top grid
+            stopTractorSound();
+            activeTractorBeamBoss = null;
+
+            if (player.isCaptured) {
+              // Boss successfully holding captured ship, carry it up
+              this.state = 'CAPTURED_HOLD';
+            } else {
+              this.state = 'ENTERING';
+              this.y = -40;
+              this.x = Math.random() * canvas.width;
+            }
+          }
+        }
+        else if (this.state === 'CAPTURED_HOLD') {
+          // Hover and fly back slowly to grid with the captured ship
+          const dx = (this.targetGridX + gridOscillation) - this.x;
+          const dy = this.targetGridY - this.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+
+          if (dist < 4) {
+            this.x = this.targetGridX + gridOscillation;
+            this.y = this.targetGridY;
+            this.state = 'GRID'; // safe in grid now
+          } else {
+            this.x += dx * 0.03;
+            this.y += dy * 0.03;
+          }
+        }
+      }
+
+      fireBullet() {
+        playHitSound();
+        enemyBullets.push({
+          x: this.x + this.width / 2,
+          y: this.y + this.height,
+          vx: (player.x + 18 - this.x) * 0.015, // target player slightly
+          vy: 6
+        });
+      }
+
+      initiateDive(isTractor = false) {
+        this.progress = 0;
+        this.state = isTractor ? 'TRACTOR' : 'DIVING';
+
+        const pStart = { x: this.x, y: this.y };
+        const pMid1 = { x: this.x + (Math.random() * 150 - 75), y: canvas.height * 0.3 };
+        
+        if (isTractor) {
+          // Special path: loops and stops in lower center
+          const pMid2 = { x: canvas.width / 2 - 100, y: canvas.height * 0.4 };
+          const pEnd = { x: canvas.width / 2 - this.width / 2, y: canvas.height * 0.5 };
+          this.divePoints = [pStart, pMid1, pMid2, pEnd];
+        } else {
+          // Standard full screen sweep dive bomb path
+          const pMid2 = { x: player.x + (Math.random() * 100 - 50), y: canvas.height * 0.7 };
+          const pEnd = { x: Math.random() * canvas.width, y: canvas.height + 40 };
+          this.divePoints = [pStart, pMid1, pMid2, pEnd];
+        }
+      }
+
+      draw() {
+        ctx.save();
+        ctx.shadowBlur = 8;
+        
+        // Set glow colors per alien variant
+        if (this.type === 'grunt') {
+          ctx.shadowColor = varColor('--neon-yellow');
+          drawGrunt(ctx, this.x, this.y, this.animTick);
+        } else if (this.type === 'guard') {
+          ctx.shadowColor = varColor('--neon-magenta');
+          drawGuard(ctx, this.x, this.y, this.animTick);
+        } else {
+          // Boss colors
+          ctx.shadowColor = this.hp === 2 ? varColor('--neon-cyan') : varColor('--neon-yellow');
+          drawBoss(ctx, this.x, this.y, this.hp, this.animTick);
+        }
+
+        // Draw captured red player ship directly above the Boss if holding it
+        if (this.hasCapturedShip && (this.state === 'GRID' || this.state === 'DIVING' || this.state === 'CAPTURED_HOLD')) {
+          ctx.shadowColor = varColor('--neon-magenta');
+          drawSingleShip(ctx, this.x - 3, this.y - 30, '#ff007f');
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // Bezier Calculations
+    function getBezierPoint(pts, t) {
+      if (pts.length === 4) {
+        const cX = 3 * (pts[1].x - pts[0].x);
+        const bX = 3 * (pts[2].x - pts[1].x) - cX;
+        const aX = pts[3].x - pts[0].x - cX - bX;
+
+        const cY = 3 * (pts[1].y - pts[0].y);
+        const bY = 3 * (pts[2].y - pts[1].y) - cY;
+        const aY = pts[3].y - pts[0].y - cY - bY;
+
+        const x = ((aX * t + bX) * t + cX) * t + pts[0].x;
+        const y = ((aY * t + bY) * t + cY) * t + pts[0].y;
+        return { x, y };
+      }
+      return pts[0];
+    }
+
+    // Alien Wing Flap & Drawing Details
+    function drawGrunt(c, x, y, tick) {
+      const flap = Math.floor(tick) % 2 === 0;
+      c.strokeStyle = varColor('--neon-yellow');
+      c.fillStyle = 'rgba(255, 234, 0, 0.15)';
+      c.lineWidth = 2;
+
+      c.beginPath();
+      c.moveTo(x + 15, y);
+      c.lineTo(x + 22, y + 6);
+      c.lineTo(flap ? x + 30 : x + 26, y + 12);
+      c.lineTo(x + 22, y + 18);
+      c.lineTo(x + 24, y + 26);
+      c.lineTo(x + 18, y + 22);
+      c.lineTo(x + 15, y + 26); // tail
+      c.lineTo(x + 12, y + 22);
+      c.lineTo(x + 6, y + 26);
+      c.lineTo(x + 8, y + 18);
+      c.lineTo(flap ? x : x + 4, y + 12);
+      c.lineTo(x + 8, y + 6);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // Glowing core eyes
+      c.fillStyle = '#ff007f';
+      c.fillRect(x + 10, y + 8, 3, 3);
+      c.fillRect(x + 17, y + 8, 3, 3);
+    }
+
+    function drawGuard(c, x, y, tick) {
+      const flap = Math.floor(tick) % 2 === 0;
+      c.strokeStyle = varColor('--neon-magenta');
+      c.fillStyle = 'rgba(255, 0, 127, 0.15)';
+      c.lineWidth = 2;
+
+      c.beginPath();
+      c.moveTo(x + 15, y + 4);
+      c.lineTo(x + 22, y); // Horn tip
+      c.lineTo(x + 22, y + 8);
+      c.lineTo(flap ? x + 30 : x + 26, y + 10);
+      c.lineTo(x + 25, y + 18);
+      c.lineTo(x + 20, y + 26);
+      c.lineTo(x + 10, y + 26);
+      c.lineTo(x + 5, y + 18);
+      c.lineTo(flap ? x : x + 4, y + 10);
+      c.lineTo(x + 8, y + 8);
+      c.lineTo(x + 8, y);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // Claws detail
+      c.fillStyle = '#00f0ff';
+      c.fillRect(x + 7, y + 12, 4, 4);
+      c.fillRect(x + 19, y + 12, 4, 4);
+    }
+
+    function drawBoss(c, x, y, hp, tick) {
+      const flap = Math.floor(tick) % 2 === 0;
+      const primaryColor = hp === 2 ? varColor('--neon-cyan') : varColor('--neon-yellow');
+      c.strokeStyle = primaryColor;
+      c.fillStyle = hp === 2 ? 'rgba(0, 240, 255, 0.18)' : 'rgba(255, 234, 0, 0.18)';
+      c.lineWidth = 2.5;
+
+      c.beginPath();
+      c.moveTo(x + 15, y + 2);
+      c.lineTo(x + 24, y - 4); // Large dual horns
+      c.lineTo(x + 20, y + 8);
+      c.lineTo(flap ? x + 32 : x + 28, y + 12);
+      c.lineTo(x + 26, y + 22);
+      c.lineTo(x + 20, y + 30);
+      c.lineTo(x + 10, y + 30);
+      c.lineTo(x + 4, y + 22);
+      c.lineTo(flap ? x - 2 : x + 2, y + 12);
+      c.lineTo(x + 10, y + 8);
+      c.lineTo(x + 6, y - 4);
+      c.closePath();
+      c.fill();
+      c.stroke();
+
+      // Wing flaps highlight
+      c.fillStyle = '#ff007f';
+      c.fillRect(x + 13, y + 14, 4, 6);
+    }
+
+    // -------------------------------------------------------------
+    // Rescuing and Capture mechanics logic
+    // -------------------------------------------------------------
+    function handleShipCaptured() {
+      playCaptureJingle();
+      lives--;
+      updateStatsUI();
+
+      if (lives > 0) {
+        // Respawn new player ship at bottom
+        setTimeout(() => {
+          player.reset();
+        }, 1500);
+      } else {
+        // Trigger Game Over
+        setTimeout(() => {
+          gameState = STATE_GAMEOVER;
+          stopTractorSound();
+          if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('galaga_high_score', highScore);
+          }
+          updateStatsUI();
+        }, 1500);
+      }
+    }
+
+    function releaseCapturedShip(bossX, bossY) {
+      // Create a falling floating ship object that can be rescued
+      const rescuedShip = {
+        x: bossX,
+        y: bossY,
+        width: 30,
+        height: 30,
+        vy: 2.2,
+        rotation: 0
+      };
+      
+      // Push into particles or handle separately in logic frame
+      return rescuedShip;
+    }
+
+    let fallingRescuedShip = null;
+
+    // -------------------------------------------------------------
+    // Particle Explosion Generator
+    // -------------------------------------------------------------
+    class Particle {
+      constructor(x, y, color) {
+        this.x = x;
+        this.y = y;
+        this.color = color;
+        this.vx = (Math.random() - 0.5) * 6;
+        this.vy = (Math.random() - 0.5) * 6;
+        this.alpha = 1.0;
+        this.decay = Math.random() * 0.03 + 0.015;
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.alpha -= this.decay;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = this.color;
+        ctx.shadowBlur = 5;
+        ctx.shadowColor = this.color;
+        ctx.fillRect(this.x, this.y, 3, 3);
+        ctx.restore();
+      }
+    }
+
+    function createExplosion(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        particles.push(new Particle(x, y, color));
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Stage Generation / Spawn Control
+    // -------------------------------------------------------------
+    function startNextStage() {
+      gameState = STATE_INTRO;
+      introTimer = 160; // duration ticks for level intro
+      bullets = [];
+      enemyBullets = [];
+      fallingRescuedShip = null;
+      activeTractorBeamBoss = null;
+      stopTractorSound();
+
+      // Re-setup player width if dual
+      if (player.isDual) {
+        player.width = 72;
+      } else {
+        player.width = 36;
+      }
+
+      // Generate Alien formation
+      aliens = [];
+      // Row 0: 4 Bosses
+      for (let i = 3; i <= 6; i++) {
+        aliens.push(new Alien('boss', i, 0));
+      }
+      // Row 1: 8 Guards
+      for (let i = 1; i <= 8; i++) {
+        aliens.push(new Alien('guard', i, 1));
+      }
+      // Row 2 & 3: 10 Grunts each
+      for (let i = 0; i <= 9; i++) {
+        aliens.push(new Alien('grunt', i, 2));
+        aliens.push(new Alien('grunt', i, 3));
+      }
+
+      playLevelStartMelody();
+      updateStatsUI();
+    }
+
+    // -------------------------------------------------------------
+    // Collisions Engine (AABB)
+    // -------------------------------------------------------------
+    function checkCollision(rect1, rect2) {
+      return rect1.x < rect2.x + rect2.width &&
+             rect1.x + rect1.width > rect2.x &&
+             rect1.y < rect2.y + rect2.height &&
+             rect1.y + rect1.height > rect2.y;
+    }
+
+    function handleCollisions() {
+      // 1. Player Lasers hitting Aliens
+      for (let bIdx = bullets.length - 1; bIdx >= 0; bIdx--) {
+        const bullet = bullets[bIdx];
+        const bulletRect = { x: bullet.x - 2, y: bullet.y, width: 4, height: 10 };
+        
+        let hit = false;
+        for (let aIdx = aliens.length - 1; aIdx >= 0; aIdx--) {
+          const alien = aliens[aIdx];
+          const alienRect = { x: alien.x, y: alien.y, width: alien.width, height: alien.height };
+
+          if (checkCollision(bulletRect, alienRect)) {
+            bullets.splice(bIdx, 1);
+            hit = true;
+
+            alien.hp--;
+            if (alien.hp <= 0) {
+              // Destroy alien
+              createExplosion(alien.x + 15, alien.y + 15, alien.type === 'grunt' ? varColor('--neon-yellow') : (alien.type === 'guard' ? varColor('--neon-magenta') : varColor('--neon-cyan')));
+              playExplosionSound(alien.type === 'boss');
+              
+              // Handle captured ship cargo drop
+              if (alien.hasCapturedShip) {
+                fallingRescuedShip = releaseCapturedShip(alien.x, alien.y);
+                alien.hasCapturedShip = false;
+              }
+
+              // Double points if diving!
+              score += alien.state === 'GRID' ? alien.score : alien.score * 2;
+              if (score > highScore) {
+                highScore = score;
+              }
+              aliens.splice(aIdx, 1);
+              updateStatsUI();
+            } else {
+              // Hit flash
+              playHitSound();
+              createExplosion(alien.x + 15, alien.y + 15, '#ffffff', 4);
+            }
+            break;
+          }
+        }
+
+        // Check bullet collision with falling rescued ship
+        if (!hit && fallingRescuedShip) {
+          const shipRect = { x: fallingRescuedShip.x, y: fallingRescuedShip.y, width: 30, height: 30 };
+          if (checkCollision(bulletRect, shipRect)) {
+            // Player shot their own captured ship! Explode it
+            bullets.splice(bIdx, 1);
+            createExplosion(fallingRescuedShip.x + 15, fallingRescuedShip.y + 15, varColor('--neon-magenta'), 20);
+            playExplosionSound(true);
+            fallingRescuedShip = null;
+          }
+        }
+      }
+
+      // 2. Rescuing falling ship
+      if (fallingRescuedShip && !player.isCaptured && !player.isCapturing) {
+        const shipRect = { x: fallingRescuedShip.x, y: fallingRescuedShip.y, width: 30, height: 30 };
+        const playerRect = { x: player.x, y: player.y, width: player.width, height: player.height };
+
+        if (checkCollision(shipRect, playerRect)) {
+          // Rescue successful! Re-assemble into Dual Fighter
+          player.isAssembling = true;
+          player.assemblyX = fallingRescuedShip.x;
+          fallingRescuedShip = null;
+        }
+      }
+
+      // 3. Enemy Bullets hitting Player
+      for (let ebIdx = enemyBullets.length - 1; ebIdx >= 0; ebIdx--) {
+        const eb = enemyBullets[ebIdx];
+        const ebRect = { x: eb.x - 3, y: eb.y, width: 6, height: 10 };
+        const playerRect = { x: player.x, y: player.y, width: player.width, height: player.height };
+
+        if (!player.isCaptured && !player.isCapturing && !player.isAssembling && checkCollision(ebRect, playerRect)) {
+          enemyBullets.splice(ebIdx, 1);
+          handlePlayerHit();
+          break;
+        }
+      }
+
+      // 4. Aliens colliding directly with Player
+      for (let aIdx = aliens.length - 1; aIdx >= 0; aIdx--) {
+        const alien = aliens[aIdx];
+        const alienRect = { x: alien.x, y: alien.y, width: alien.width, height: alien.height };
+        const playerRect = { x: player.x, y: player.y, width: player.width, height: player.height };
+
+        if (!player.isCaptured && !player.isCapturing && !player.isAssembling && checkCollision(alienRect, playerRect)) {
+          createExplosion(alien.x + 15, alien.y + 15, varColor('--neon-magenta'), 15);
+          playExplosionSound(true);
+          aliens.splice(aIdx, 1);
+          handlePlayerHit();
+          break;
+        }
+      }
+    }
+
+    function handlePlayerHit() {
+      triggerScreenShake();
+      
+      if (player.isDual) {
+        // Downgrade to single ship, explode the secondary unit
+        player.isDual = false;
+        player.width = 36;
+        createExplosion(player.x + 45, player.y + 18, varColor('--neon-cyan'), 20);
+        playExplosionSound(true);
+      } else {
+        // Destroy player ship entirely
+        createExplosion(player.x + 18, player.y + 18, varColor('--neon-cyan'), 25);
+        playExplosionSound(true);
+        player.isCaptured = false;
+        player.isCapturing = false;
+        
+        lives--;
+        updateStatsUI();
+
+        if (lives > 0) {
+          player.x = -500; // throw offscreen during reload
+          setTimeout(() => {
+            player.reset();
+          }, 1500);
+        } else {
+          gameState = STATE_GAMEOVER;
+          stopTractorSound();
+          if (score > highScore) {
+            highScore = score;
+            localStorage.setItem('galaga_high_score', highScore);
+          }
+          updateStatsUI();
+        }
+      }
+    }
+
+    // -------------------------------------------------------------
+    // Main Game Loops & System Updates
+    // -------------------------------------------------------------
+    function update(time) {
+      updateStars();
+
+      // State machine logic
+      if (gameState === STATE_PLAYING) {
+        player.update();
+        
+        // Update projectiles
+        bullets.forEach((b, idx) => {
+          b.y += b.vy;
+          if (b.y < -20) bullets.splice(idx, 1);
+        });
+
+        enemyBullets.forEach((eb, idx) => {
+          eb.x += eb.vx;
+          eb.y += eb.vy;
+          if (eb.y > canvas.height + 20) enemyBullets.splice(idx, 1);
+        });
+
+        // Floating rescued ship gravity
+        if (fallingRescuedShip) {
+          fallingRescuedShip.y += fallingRescuedShip.vy;
+          fallingRescuedShip.rotation += 0.08;
+          if (fallingRescuedShip.y > canvas.height + 20) {
+            fallingRescuedShip = null; // lost
+          }
+        }
+
+        // Update aliens
+        aliens.forEach(alien => alien.update(time));
+
+        // Manage Alien dive schedules
+        alienDiveTimer++;
+        if (alienDiveTimer > 180 - stage * 10) {
+          alienDiveTimer = 0;
+          
+          // Select candidate alien to dive
+          const gridAliens = aliens.filter(a => a.state === 'GRID');
+          if (gridAliens.length > 0 && !activeTractorBeamBoss) {
+            const randomAlien = gridAliens[Math.floor(Math.random() * gridAliens.length)];
+            
+            // Bosses have a chance to cast a tractor beam if player is single
+            if (randomAlien.type === 'boss' && !player.isDual && !player.isCapturing && Math.random() < 0.45) {
+              randomAlien.initiateDive(true); // Tractor beam mode
+            } else {
+              randomAlien.initiateDive(false); // Standard dive bomb
+            }
+          }
+        }
+
+        handleCollisions();
+
+        // Check level clearing
+        if (aliens.length === 0 && !fallingRescuedShip) {
+          stage++;
+          startNextStage();
+        }
+      } 
+      else if (gameState === STATE_INTRO) {
+        introTimer--;
+        if (introTimer <= 0) {
+          gameState = STATE_PLAYING;
+        }
+        aliens.forEach(alien => alien.update(time));
+      }
+      else if (gameState === STATE_CAPTURING) {
+        player.update();
+        aliens.forEach(alien => alien.update(time));
+      }
+
+      // Update explosion particles
+      particles.forEach((p, idx) => {
+        p.update();
+        if (p.alpha <= 0) particles.splice(idx, 1);
+      });
+    }
+
+    function draw() {
+      // Semi-transparent redraw to generate neon trails
+      ctx.fillStyle = 'rgba(5, 5, 12, 0.22)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      drawStars();
+
+      // Render Projectiles
+      ctx.save();
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = varColor('--neon-cyan');
+      ctx.fillStyle = varColor('--neon-cyan');
+      bullets.forEach(b => {
+        ctx.fillRect(b.x - 2, b.y, 4, 12);
+      });
+
+      ctx.shadowColor = varColor('--neon-magenta');
+      ctx.fillStyle = varColor('--neon-magenta');
+      enemyBullets.forEach(eb => {
+        ctx.fillRect(eb.x - 2.5, eb.y, 5, 12);
+      });
+      ctx.restore();
+
+      // Draw active tractor beams
+      if (activeTractorBeamBoss) {
+        drawTractorBeam(ctx, activeTractorBeamBoss);
+      }
+
+      // Render Entities
+      player.draw();
+      aliens.forEach(alien => alien.draw());
+
+      // Draw floating rescue ship if active
+      if (fallingRescuedShip) {
+        ctx.save();
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = varColor('--neon-magenta');
+        ctx.translate(fallingRescuedShip.x + 15, fallingRescuedShip.y + 15);
+        ctx.rotate(fallingRescuedShip.rotation);
+        drawSingleShip(ctx, -15, -15, '#ff007f');
+        ctx.restore();
+      }
+
+      particles.forEach(p => p.draw());
+
+      // Render Overlay Menus
+      if (gameState === STATE_START) {
+        drawOverlayMenu("NEON GALAGA", "PRESS ENTER TO PLAY", true);
+      } 
+      else if (gameState === STATE_INTRO) {
+        drawOverlayMenu(`STAGE ${stage}`, "READY PLAYER ONE", false);
+      } 
+      else if (gameState === STATE_GAMEOVER) {
+        drawOverlayMenu("GAME OVER", "PRESS ENTER TO RESTART", true);
+      }
+    }
+
+    function drawTractorBeam(c, boss) {
+      const bx = boss.x + boss.width / 2;
+      const by = boss.y + boss.height;
+      const time = Date.now();
+      
+      c.save();
+      const grad = c.createLinearGradient(bx, by, bx, canvas.height);
+      grad.addColorStop(0, 'rgba(0, 240, 255, 0.45)');
+      grad.addColorStop(1, 'rgba(0, 240, 255, 0.05)');
+      
+      c.fillStyle = grad;
+      
+      c.beginPath();
+      c.moveTo(bx - 12, by);
+      c.lineTo(bx + 12, by);
+      c.lineTo(bx + 85, canvas.height);
+      c.lineTo(bx - 85, canvas.height);
+      c.closePath();
+      c.fill();
+
+      // Scrolling energy rings inside tractor beam
+      c.strokeStyle = 'rgba(0, 240, 255, 0.4)';
+      c.lineWidth = 2.5;
+      const numRings = 6;
+      for (let i = 0; i < numRings; i++) {
+        const ringY = by + ((time * 0.12 + i * 100) % (canvas.height - by));
+        if (ringY < canvas.height) {
+          const ratio = (ringY - by) / (canvas.height - by);
+          const w = 12 + ratio * 73;
+          c.beginPath();
+          c.ellipse(bx, ringY, w, 6, 0, 0, Math.PI * 2);
+          c.stroke();
+        }
+      }
+      c.restore();
+    }
+
+    function drawOverlayMenu(title, subtitle, flashSubtitle) {
+      textFlashTimer += 0.05;
+
+      ctx.save();
+      ctx.shadowBlur = 12;
+      ctx.shadowColor = varColor('--neon-cyan');
+      ctx.fillStyle = 'rgba(5, 5, 12, 0.72)';
+      ctx.fillRect(canvas.width / 2 - 220, canvas.height / 2 - 80, 440, 160);
+      
+      ctx.strokeStyle = varColor('--neon-cyan');
+      ctx.lineWidth = 3;
+      ctx.strokeRect(canvas.width / 2 - 220, canvas.height / 2 - 80, 440, 160);
+
+      // Title
+      ctx.font = '24px "Orbitron"';
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 15);
+
+      // Subtitle
+      if (!flashSubtitle || Math.floor(textFlashTimer) % 2 === 0) {
+        ctx.font = '10px "Press Start 2P"';
+        ctx.fillStyle = varColor('--neon-magenta');
+        ctx.shadowColor = varColor('--neon-magenta');
+        ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 35);
+      }
+      ctx.restore();
+    }
+
+    // -------------------------------------------------------------
+    // Keyboard & Input Handlers
+    // -------------------------------------------------------------
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      
+      // Start or restart game on Enter key
+      if (e.code === 'Enter') {
+        if (gameState === STATE_START || gameState === STATE_GAMEOVER) {
+          resetGame();
+        }
+      }
+      // Prevent browser scrolling on space/arrows
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+    });
+
+    window.addEventListener('keyup', e => {
+      keys[e.code] = false;
+    });
+
+    // Touch controls listeners
+    const btnLeft = document.getElementById('btn-left');
+    const btnRight = document.getElementById('btn-right');
+    const btnShoot = document.getElementById('btn-shoot');
+
+    btnLeft.addEventListener('touchstart', e => { e.preventDefault(); keys['ArrowLeft'] = true; });
+    btnLeft.addEventListener('touchend', e => { e.preventDefault(); keys['ArrowLeft'] = false; });
+    btnRight.addEventListener('touchstart', e => { e.preventDefault(); keys['ArrowRight'] = true; });
+    btnRight.addEventListener('touchend', e => { e.preventDefault(); keys['ArrowRight'] = false; });
+    btnShoot.addEventListener('touchstart', e => { e.preventDefault(); spacePressed = true; });
+    btnShoot.addEventListener('touchend', e => { e.preventDefault(); spacePressed = false; });
+
+    function resetGame() {
+      score = 0;
+      stage = 1;
+      lives = 3;
+      bullets = [];
+      enemyBullets = [];
+      particles = [];
+      fallingRescuedShip = null;
+      activeTractorBeamBoss = null;
+      player = new Player();
+      initStars();
+      startNextStage();
+    }
+
+    // -------------------------------------------------------------
+    // Main Game Frame Ticker
+    // -------------------------------------------------------------
+    function gameTick(timestamp) {
+      update(timestamp);
+      draw();
+      requestAnimationFrame(gameTick);
+    }
+
+    // Startup Initialization
+    player = new Player();
+    initStars();
+    updateStatsUI();
+    requestAnimationFrame(gameTick);
+
+  </script>
+</body>
+</html>
